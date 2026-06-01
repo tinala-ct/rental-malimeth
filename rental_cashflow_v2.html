@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="บ้านเช่า">
+<meta name="theme-color" content="#0d0f14">
+<title>บ้านเช่า Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0d0f14; --surface:#141720; --surface2:#1c2030;
+  --surface3:#242840; --border:#2a2f45; --border2:#353d5a;
+  --text:#e8eaf5; --text2:#8892b0; --text3:#4a5275;
+  --accent:#4f9cf9; --accent2:#2563eb;
+  --green:#22d3a0; --green2:#0e9e73;
+  --red:#f97066; --amber:#f5a623; --purple:#a78bfa;
+  --font:'Sarabun',sans-serif; --mono:'IBM Plex Mono',monospace;
+  --r:12px; --r2:8px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px}
+
+/* ── App Shell ── */
+.app-shell{display:flex;flex-direction:column;height:100dvh;height:100vh;overflow:hidden}
+
+/* ── Top bar ── */
+.topbar{
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:calc(var(--safe-top) + 10px) 14px 10px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  flex-shrink:0;z-index:100;
+}
+.topbar-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.app-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.app-title{font-size:15px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.app-sub{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+
+/* ── TOP PAGE SELECTOR (replaces bottom nav) ── */
+.page-selector-wrap{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--r2);
+  position:relative;
+  flex:1;
+  min-width:0;
+}
+.page-selector-wrap::after{
+  content:'';position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  width:0;height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:5px solid var(--text3);
+  pointer-events:none;
+}
+#pageSelect{
+  width:100%;padding:9px 30px 9px 12px;
+  background:transparent;
+  border:none;
+  color:var(--text);font-family:var(--font);font-size:14px;font-weight:600;
+  -webkit-appearance:none;appearance:none;
+  cursor:pointer;outline:none;
+}
+#pageSelect option{background:var(--surface2);color:var(--text)}
+
+.export-btn{
+  padding:7px 12px;background:var(--surface2);border:1px solid var(--border2);
+  border-radius:999px;font-family:var(--font);font-size:12px;font-weight:600;
+  color:var(--text2);cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0;
+}
+.export-btn:active{background:var(--surface3);transform:scale(.97)}
+
+/* ── Scrollable content area ── */
+.content-area{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.content-area::-webkit-scrollbar{display:none}
+
+/* ── Pages ── */
+.page{display:none;padding:14px;padding-bottom:20px;min-height:100%}
+.page.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Section card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+
+/* ── Form fields ── */
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500}
+.field input,.field select{
+  width:100%;padding:10px 12px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r2);color:var(--text);font-family:var(--font);font-size:15px;
+  -webkit-appearance:none;appearance:none;transition:border .15s;outline:none;
+}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238892b0' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;
+}
+.field select option{background:var(--surface2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Range slider */
+.range-wrap{margin-top:4px}
+.range-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.range-header label{font-size:12px;color:var(--text2);font-weight:500}
+.range-big-val{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--green)}
+.range-row{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:6px;background:var(--border2);border-radius:3px;outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--accent);cursor:pointer;border:3px solid var(--bg);box-shadow:0 2px 6px rgba(79,156,249,.4);}
+.range-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px}
+
+/* Plan tabs */
+.plan-tabs{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:var(--r);border:1px solid var(--border);margin-bottom:12px}
+.plan-tab{flex:1;padding:9px 4px;text-align:center;font-size:13px;border-radius:9px;cursor:pointer;transition:all .2s;color:var(--text2);font-weight:500;}
+.plan-tab.active{background:var(--accent2);color:#fff;font-weight:600}
+
+/* Metric cards */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px}
+.mc-label{font-size:10px;color:var(--text3);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mc-val{font-size:20px;font-weight:700;font-family:var(--mono);color:var(--text);line-height:1;letter-spacing:-.5px}
+.mc-val.pos{color:var(--green)} .mc-val.neg{color:var(--red)} .mc-val.amber{color:var(--amber)} .mc-val.purple{color:var(--purple)}
+.mc-sub{font-size:10px;color:var(--text3);margin-top:4px}
+
+/* Monthly chips */
+.monthly-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.monthly-chip{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r2);padding:10px;text-align:center}
+.yr-label{font-size:10px;color:var(--text3);margin-bottom:2px}
+.yr-rate{font-size:11px;color:var(--accent);margin-bottom:4px;font-family:var(--mono)}
+.yr-pmt{font-size:17px;font-weight:700;font-family:var(--mono);color:var(--text)}
+
+/* Chart tabs */
+.chart-tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.chart-tabs::-webkit-scrollbar{display:none}
+.chart-tab{padding:6px 14px;border:1px solid var(--border);border-radius:999px;font-size:12px;cursor:pointer;color:var(--text2);background:transparent;font-family:var(--font);white-space:nowrap;transition:all .15s;flex-shrink:0}
+.chart-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(79,156,249,.08)}
+
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--text2);margin-bottom:8px}
+.leg-item{display:flex;align-items:center;gap:5px}
+.leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.chart-container{position:relative;width:100%}
+
+/* Table */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r2)}
+table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono);min-width:460px}
+thead tr{background:var(--surface2);border-bottom:1px solid var(--border)}
+thead th{padding:7px 8px;text-align:right;font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+thead th:first-child{text-align:left;position:sticky;left:0;background:var(--surface2);z-index:2}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:active{background:var(--surface2)}
+tbody td{padding:7px 8px;text-align:right;color:var(--text2)}
+tbody td:first-child{text-align:left;color:var(--text);font-weight:600;position:sticky;left:0;background:var(--surface);z-index:1}
+.highlight-row td:first-child{background:#1a1f35!important}
+.highlight-row{background:#141a30}
+.paid-row td:first-child{background:#0e2020!important}
+.paid-row{background:#0a1a18}
+.td-pos{color:var(--green)!important} .td-neg{color:var(--red)!important}
+.td-accent{color:var(--accent)!important} .td-amber{color:var(--amber)!important}
+.td-purple{color:var(--purple)!important}
+
+/* Compare */
+.compare-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.compare-card.winner{border-color:var(--green2);background:rgba(14,158,115,.06)}
+.compare-title{font-size:12px;font-weight:700;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+.cr{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)}
+.cr:last-child{border-bottom:none;font-weight:700;font-size:14px;padding-top:8px}
+.cr span:last-child{font-family:var(--mono);color:var(--text)}
+.cr-label{color:var(--text2)}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.badge.green{background:rgba(34,211,160,.12);color:var(--green)}
+.badge.blue{background:rgba(79,156,249,.12);color:var(--accent)}
+.badge.amber{background:rgba(245,166,35,.12);color:var(--amber)}
+.badge.purple{background:rgba(167,139,250,.12);color:var(--purple)}
+
+/* Alert box */
+.alert-box{background:rgba(34,211,160,.07);border:1px solid var(--green2);border-radius:var(--r2);padding:12px;margin-bottom:10px;font-size:12px;color:var(--text2);line-height:1.6}
+.alert-box.amber-box{background:rgba(245,166,35,.07);border-color:var(--amber)}
+.alert-box strong{color:var(--green);font-size:13px;display:block;margin-bottom:4px}
+.alert-box.amber-box strong{color:var(--amber)}
+
+.section-label{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px;padding:0 2px}
+.info-note{background:var(--surface2);border-left:3px solid var(--accent2);border-radius:0 var(--r2) var(--r2) 0;padding:10px 12px;margin-bottom:10px;font-size:11px;color:var(--text3);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="app-icon">🏠</div>
+      <div>
+        <div class="app-title">บ้านเช่า Planner</div>
+        <div class="app-sub" id="liveStatus">กำลังคำนวณ...</div>
+      </div>
+    </div>
+    <!-- PAGE SELECTOR TOP -->
+    <div class="page-selector-wrap">
+      <select id="pageSelect" onchange="showPage(this.value)">
+        <option value="settings">⚙ ตั้งค่า</option>
+        <option value="dashboard">📊 Dashboard</option>
+        <option value="table">📋 ตารางรายปี</option>
+      </select>
+    </div>
+    <button class="export-btn" onclick="exportCSV()">⬇ CSV</button>
+  </div>
+
+  <!-- Scrollable Content -->
+  <div class="content-area" id="contentArea">
+
+    <!-- PAGE: ตั้งค่า -->
+    <div class="page active" id="page-settings">
+      <div class="section-label">💰 ข้อมูลสินเชื่อ</div>
+      <div class="card">
+        <div class="field">
+          <label>วงเงินกู้ (บาท)</label>
+          <input type="number" id="loanAmt" value="6100000" inputmode="numeric">
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>ระยะเวลาสัญญา (ปี)</label>
+            <input type="number" id="loanYears" value="40" min="5" max="40" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label>เดือนเริ่มต้น</label>
+            <select id="startMonth">
+              <option value="1">ม.ค.</option><option value="2">ก.พ.</option>
+              <option value="3">มี.ค.</option><option value="4">เม.ย.</option>
+              <option value="5">พ.ค.</option><option value="6" selected>มิ.ย.</option>
+              <option value="7">ก.ค.</option><option value="8">ส.ค.</option>
+              <option value="9">ก.ย.</option><option value="10">ต.ค.</option>
+              <option value="11">พ.ย.</option><option value="12">ธ.ค.</option>
+            </select>
+          </div>
+        </div>
+        <div class="section-label" style="margin-top:8px;margin-bottom:10px">อัตราดอกเบี้ย (%/ปี)</div>
+        <div class="grid4">
+          <div class="field"><label>ปีที่ 1</label><input type="number" id="r1" value="1.79" step="0.01" inputmode="decimal"></div>
+          <div class="field"><label>ปีที่ 2</label><input type="number" id="r2" value="2.90" step="0.01" inputmode="decimal"></div>
+          <div class="field"><label>ปีที่ 3</label><input type="number" id="r3" value="3.60" step="0.01" inputmode="decimal"></div>
+          <div class="field"><label>ปีที่ 4+</label><input type="number" id="r4" value="3.60" step="0.01" inputmode="decimal"></div>
+        </div>
+      </div>
+
+      <div class="section-label">📈 รายได้และค่าใช้จ่าย</div>
+      <div class="card">
+        <div class="grid2">
+          <div class="field"><label>ค่าเช่า/เดือน (฿)</label><input type="number" id="rentPerMonth" value="50000" inputmode="numeric"></div>
+          <div class="field"><label>เดือนรับเช่า/ปี</label><input type="number" id="rentMonths" value="11" min="1" max="12" inputmode="numeric"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>ล้างสระ/เดือน (฿)</label><input type="number" id="poolCost" value="1500" inputmode="numeric"></div>
+          <div class="field"><label>อินเทอร์เน็ต/เดือน (฿)</label><input type="number" id="netCost" value="700" inputmode="numeric"></div>
+        </div>
+        <div class="field"><label>ค่านายหน้า/ปี (฿)</label><input type="number" id="agentFee" value="50000" inputmode="numeric"></div>
+      </div>
+
+      <div class="section-label">🎯 แผนการจัดการ</div>
+      <div class="card">
+        <div class="plan-tabs">
+          <div class="plan-tab active" id="btn-plan1" onclick="setPlan('plan1')">โป๊ะบ้าน</div>
+          <div class="plan-tab" id="btn-plan2" onclick="setPlan('plan2')">ลงทุน</div>
+          <div class="plan-tab" id="btn-both" onclick="setPlan('both')">เปรียบเทียบ</div>
+        </div>
+        <div class="field">
+          <label>Cash Buffer ก่อนเริ่มโป๊ะ/ลงทุน (฿)</label>
+          <input type="number" id="buffer" value="200000" inputmode="numeric">
+        </div>
+        <div class="info-note">
+          เมื่อเงินสะสมถึง Buffer → เริ่มโป๊ะบ้านรายเดือน<br>
+          โป๊ะ = เช่า − ล้างสระ − อินเทอร์เน็ต (ต่อเดือน)<br>
+          หักค่านายหน้า 50,000 ต่อปีจากยอดโป๊ะรายปี
+        </div>
+        <div class="range-wrap">
+          <div class="range-header">
+            <label>ผลตอบแทนลงทุน/ปี (หลังโป๊ะหมด)</label>
+            <div class="range-big-val" id="invRateVal">20%</div>
+          </div>
+          <div class="range-row">
+            <span style="font-size:11px;color:var(--text3)">1%</span>
+            <input type="range" id="invRate" min="1" max="50" step="1" value="20"
+              oninput="document.getElementById('invRateVal').textContent=this.value+'%';calc()">
+            <span style="font-size:11px;color:var(--text3)">50%</span>
+          </div>
+          <div class="range-labels"><span>ต่ำ</span><span>ปานกลาง</span><span>สูงมาก</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: Dashboard -->
+    <div class="page" id="page-dashboard">
+      <div id="paidOffAlert"></div>
+      <div class="metrics-grid" id="metricsGrid"></div>
+
+      <div class="card">
+        <div class="card-title">ค่างวดธนาคาร แยกช่วง</div>
+        <div class="monthly-grid" id="monthlyRow"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Cashflow สะสม</span>
+          <span class="badge blue" id="totalBadge">40 ปี</span>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" onclick="switchChart('cf',this)">สะสม</button>
+          <button class="chart-tab" onclick="switchChart('annual',this)">รายปี</button>
+          <button class="chart-tab" onclick="switchChart('loan',this)">เงินกู้คงเหลือ</button>
+          <button class="chart-tab" onclick="switchChart('prepay',this)">โป๊ะสะสม</button>
+        </div>
+        <div class="legend" id="chartLegend"></div>
+        <div class="chart-container" style="height:220px">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card" id="savingsCard" style="display:none">
+        <div class="card-title">
+          <span>เงินออมทรัพย์หลังโป๊ะหมด</span>
+          <span class="badge green" id="savingsBadge">฿0</span>
+        </div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="savingsChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card" id="portCard" style="display:none">
+        <div class="card-title">
+          <span>มูลค่าพอร์ตลงทุน (แผน 2)</span>
+          <span class="badge green" id="portBadge">฿0</span>
+        </div>
+        <div class="chart-container" style="height:180px">
+          <canvas id="portChart"></canvas>
+        </div>
+      </div>
+
+      <div id="compareSection" style="display:none">
+        <div class="section-label">🏆 สรุปเปรียบเทียบ</div>
+        <div id="compareGrid"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: ตาราง -->
+    <div class="page" id="page-table">
+      <div id="tableAlertBox"></div>
+      <div class="card" style="padding:10px">
+        <div class="card-title">
+          <span>ตารางรายปี</span>
+          <span class="badge amber" id="bufferBadge">-</span>
+        </div>
+        <div class="table-wrap" id="tableWrap"></div>
+      </div>
+    </div>
+
+  </div><!-- end content-area -->
+</div><!-- end app-shell -->
+
+<script>
+let currentPlan='plan1', currentChart='cf';
+let mainChartInst=null, portChartInst=null, savingsChartInst=null;
+let lastData=null;
+
+const $=id=>document.getElementById(id);
+
+function showPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  $('page-'+p).classList.add('active');
+  $('pageSelect').value=p;
+  $('contentArea').scrollTop=0;
+  if(p==='dashboard') setTimeout(()=>renderCharts(lastData),80);
+}
+
+function setPlan(p){
+  currentPlan=p;
+  ['plan1','plan2','both'].forEach(x=>$('btn-'+x).classList.toggle('active',x===p));
+  calc();
+}
+
+function switchChart(type,el){
+  currentChart=type;
+  document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderCharts(lastData);
+}
+
+function getRate(yr){
+  const r=[
+    parseFloat($('r1').value)||1.79,
+    parseFloat($('r2').value)||2.90,
+    parseFloat($('r3').value)||3.60,
+    parseFloat($('r4').value)||3.60,
+  ];
+  return (yr===1?r[0]:yr===2?r[1]:yr===3?r[2]:r[3])/100;
+}
+
+function pmt(bal,mr,n){
+  if(n<=0) return 0;
+  if(mr===0) return bal/n;
+  return bal*mr*Math.pow(1+mr,n)/(Math.pow(1+mr,n)-1);
+}
+
+// Build a full amortization schedule month-by-month
+// But now we allow extra prepayment each month once buffer is hit
+function buildFullSchedule(loan,totalYears,monthlyPrepay){
+  // monthlyPrepay: function(month, bal) => amount or 0
+  const maxMonths=totalYears*12;
+  let bal=loan;
+  const monthly=[];
+  for(let m=1;m<=maxMonths;m++){
+    if(bal<=0) break;
+    const yr=Math.ceil(m/12);
+    const rate=getRate(yr);
+    const mr=rate/12;
+    const rem=maxMonths-(m-1);
+    const basePayment=pmt(bal,mr,rem);
+    const interest=bal*mr;
+    const basePrinc=Math.min(basePayment-interest,bal);
+    const extra=monthlyPrepay?Math.min(monthlyPrepay(m,bal),bal-basePrinc):0;
+    const principal=basePrinc+extra;
+    bal=Math.max(0,bal-principal);
+    monthly.push({m,yr,rate,basePayment,interest,principal,extra,bal});
+    if(bal<=0) break;
+  }
+  return monthly;
+}
+
+function getRental(yr,sm,rent,rm){
+  if(yr===1){const mo=13-sm;return Math.max(0,mo-1)*rent;}
+  return rm*rent;
+}
+
+function fmt(n){if(isNaN(n)||!isFinite(n)) return '-';return Math.round(n).toLocaleString('th-TH');}
+function fmtM(n){const v=Math.abs(Math.round(n));if(v>=1e6) return (n/1e6).toFixed(2)+'M';if(v>=1e3) return (n/1e3).toFixed(1)+'K';return fmt(n);}
+
+let calcTimer=null;
+function scheduleCalc(){clearTimeout(calcTimer);calcTimer=setTimeout(calc,150);}
+
+function calc(){
+  const loan=parseFloat($('loanAmt').value)||6100000;
+  const loanYears=Math.min(parseInt($('loanYears').value)||40,40);
+  const sm=parseInt($('startMonth').value)||6;
+  const rent=parseFloat($('rentPerMonth').value)||50000;
+  const rm=parseInt($('rentMonths').value)||11;
+  const netCost=parseFloat($('netCost').value)||700;
+  const poolCost=parseFloat($('poolCost').value)||1500;
+  const agentFee=parseFloat($('agentFee').value)||50000;
+  const buffer=parseFloat($('buffer').value)||200000;
+  const invRate=parseFloat($('invRate').value)/100||0.20;
+
+  // Monthly operating expenses (pool + internet)
+  const monthlyOpEx=poolCost+netCost; // 2,200/mo
+  // Monthly net from rental (income - opex) = amount available to prepay once activated
+  const monthlyPrepayBase=rent-monthlyOpEx; // 50000-2200 = 47,800/mo
+
+  // PHASE 1: Simulate WITHOUT prepay to find when cumulative CF hits buffer
+  // CF per year = rental_income - totalMortgagePayment - opex*12 - agentFee
+  // First, do a normal schedule to figure out buffer year
+  const normalSchedule=buildFullSchedule(loan,loanYears,null);
+  
+  // Calculate annual CF from normal schedule
+  let cumCFnormal=0, bufferYr=null;
+  const normalAnnual=[];
+  for(let yr=1;yr<=loanYears;yr++){
+    const mths=normalSchedule.filter(m=>m.yr===yr);
+    if(mths.length===0) break;
+    const totalBasePmt=mths.reduce((s,m)=>s+m.basePayment,0);
+    const rental=getRental(yr,sm,rent,rm);
+    const opexYear=monthlyOpEx*12;
+    const netCFyr=rental-totalBasePmt-opexYear-agentFee;
+    cumCFnormal+=netCFyr;
+    normalAnnual.push({yr,rental,totalBasePmt,netCFyr,cumCF:cumCFnormal,endBal:mths[mths.length-1]?.bal||0,rate:getRate(yr)});
+    if(cumCFnormal>=buffer&&!bufferYr) bufferYr=yr;
+  }
+
+  // PHASE 2: Now simulate WITH prepay from bufferYr onward
+  // Prepay per month = rent - pool - internet (monthly)
+  // But deduct agentFee annually from the prepay pot
+  // 
+  // Strategy: once bufferYr starts, each month we prepay (monthlyPrepayBase - agentFee/12)
+  // because agentFee is annual, spread it monthly for simplicity
+  const monthlyAgentFeeSpread = agentFee/12;
+  const monthlyNetPrepay = Math.max(0, monthlyPrepayBase - monthlyAgentFeeSpread);
+
+  // Find the month number that corresponds to start of bufferYr
+  const prepayStartMonth = bufferYr ? (bufferYr-1)*12+1 : null;
+
+  let paidOffMonth=null, paidOffYear=null;
+  
+  const prepaySchedule=buildFullSchedule(loan,loanYears,prepayStartMonth?(m,bal)=>{
+    if(m>=prepayStartMonth) return monthlyNetPrepay;
+    return 0;
+  }:null);
+
+  // Find paid-off month
+  for(const mo of prepaySchedule){
+    if(mo.bal<=0){paidOffMonth=mo.m;paidOffYear=mo.yr;break;}
+  }
+
+  // PHASE 3: Build annual rows for display
+  const rows=[], labels=[], cf1=[], cf2=[], portD=[], annCF=[], balD=[], prepayAcc=[], savingsAcc=[];
+  let cumCF1=0, cumCF2=0, portfolio=0, totalInvested=0;
+  let totalPrepaid=0, savings=0;
+  let totalInterest=0, totalRental=0, totalBaseMortgage=0;
+
+  for(let yr=1;yr<=40;yr++){
+    labels.push(''+yr);
+    const rental=getRental(yr,sm,rent,rm);
+    totalRental+=rental;
+
+    // Get months for this year from prepaySchedule
+    const mths=prepaySchedule.filter(m=>m.yr===yr);
+    const baseMortgageYear=mths.reduce((s,m)=>s+m.basePayment,0);
+    const interestYear=mths.reduce((s,m)=>s+m.interest,0);
+    const extraYear=mths.reduce((s,m)=>s+m.extra,0);
+    const endBal=mths.length>0?mths[mths.length-1].bal:0;
+    const isPaidOff=(paidOffYear&&yr>paidOffYear)||(paidOffYear&&yr===paidOffYear&&endBal<=0);
+    totalInterest+=interestYear;
+    totalBaseMortgage+=baseMortgageYear;
+    totalPrepaid+=extraYear;
+
+    // Net CF = rental - base mortgage - opex - agentFee
+    // (prepay is extra principal payment, not counted as expense, it's from CF pool)
+    const opexYear=monthlyOpEx*12;
+    const netCF=rental-baseMortgageYear-opexYear-agentFee;
+    cumCF1+=netCF;
+
+    // Savings accumulation after paid off (ออมทรัพย์)
+    // เช่า(รายปี) - ค่าน้ำ/สระ/เน็ต*12 - ค่านายหน้า = เงินออม/ปี
+    if(isPaidOff){
+      const savingsYr = rent*rm - monthlyOpEx*12 - agentFee;
+      savings += Math.max(0, savingsYr);
+    }
+
+    // Plan 2: invest netCF surplus after buffer
+    let investAmt=0;
+    if(cumCF2>=buffer){
+      investAmt=Math.max(0,netCF);
+      portfolio=portfolio*(1+invRate)+investAmt;
+      totalInvested+=investAmt;
+    }
+    cumCF2+=netCF;
+
+    annCF.push(Math.round(netCF));
+    cf1.push(Math.round(cumCF1));
+    cf2.push(Math.round(cumCF2));
+    portD.push(Math.round(portfolio));
+    balD.push(Math.round(endBal));
+    prepayAcc.push(Math.round(totalPrepaid));
+    savingsAcc.push(Math.round(savings));
+
+    rows.push({
+      yr, rental, baseMortgageYear, extraYear, opexYear, agentFee,
+      netCF, cumCF1, cumCF2, investAmt, portfolio, savings,
+      rate:getRate(yr), endBal, interestYear, isPaidOff,
+      isBuffer:(yr===bufferYr), isPaidOffYr:(yr===paidOffYear)
+    });
+  }
+
+  const yr1mths=prepaySchedule.filter(m=>m.yr===1);
+  const yr4mths=prepaySchedule.filter(m=>m.yr===4);
+  const yr1pmt=yr1mths[0]?.basePayment||0;
+  const yr4pmt=yr4mths[0]?.basePayment||0;
+  const yr1rental=getRental(1,sm,rent,rm);
+  const yr1netCF=yr1rental-(yr1mths.reduce((s,m)=>s+m.basePayment,0)||0)-(monthlyOpEx*12)-agentFee;
+  const lastPort=portD[portD.length-1];
+  const lastCF1=cf1[cf1.length-1];
+  const lastCF2=cf2[cf2.length-1];
+  const lastSavings=savingsAcc[savingsAcc.length-1];
+
+  lastData={
+    labels,cf1,cf2,portD,annCF,balD,prepayAcc,savingsAcc,
+    rows,bufferYr,paidOffYear,paidOffMonth,
+    annual:normalAnnual,totalInterest,totalRental,
+    lastCF1,lastCF2,lastPort,lastSavings,totalInvested,
+    monthlyOpEx,agentFee,monthlyNetPrepay,
+    yr1pmt,yr4pmt,yr1netCF,loanYears,invRate,loan
+  };
+
+  $('liveStatus').textContent=`งวด ${fmtM(yr1pmt)}/ด.  ${yr1netCF>=0?'▲':'▼'}CF ${fmtM(Math.abs(yr1netCF))}/ปี`;
+
+  // Paid-off alert
+  let alertHTML='';
+  if(paidOffYear){
+    const saveYears=40-paidOffYear;
+    alertHTML=`<div class="alert-box">
+      <strong>🎉 โป๊ะหมด! ปีที่ ${paidOffYear} (เดือนที่ ${paidOffMonth})</strong>
+      ผ่อนเร็วขึ้น ${loanYears-paidOffYear} ปี จาก ${loanYears} ปี → หมดใน ${paidOffYear} ปี<br>
+      หลังจากนั้นอีก ${saveYears} ปี เงินสะสมทรัพย์: <strong style="color:var(--green)">${fmtM(lastSavings)} ฿</strong>
+    </div>`;
+  } else if(bufferYr){
+    alertHTML=`<div class="alert-box amber-box">
+      <strong>⚡ เริ่มโป๊ะปีที่ ${bufferYr}</strong>
+      โป๊ะ ${fmtM(monthlyNetPrepay*12-agentFee)}/ปี (${fmtM(monthlyNetPrepay)}/ด. หลังหักนายหน้า)<br>
+      ยังไม่หมดภายใน 40 ปี
+    </div>`;
+  }
+  $('paidOffAlert').innerHTML=alertHTML;
+  $('tableAlertBox').innerHTML=alertHTML;
+
+  // Metrics
+  $('metricsGrid').innerHTML=`
+    <div class="metric-card">
+      <div class="mc-label">ค่างวดปีแรก/เดือน</div>
+      <div class="mc-val">${fmtM(yr1pmt)}</div>
+      <div class="mc-sub">${(getRate(1)*100).toFixed(2)}% · ${loanYears}ปี</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">ค่างวดปีที่4+/เดือน</div>
+      <div class="mc-val">${fmtM(yr4pmt)}</div>
+      <div class="mc-sub">${(getRate(4)*100).toFixed(2)}%</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">Net CF ปีแรก</div>
+      <div class="mc-val ${yr1netCF>=0?'pos':'neg'}">${fmtM(yr1netCF)}</div>
+      <div class="mc-sub">฿ (${13-sm-1} เดือน)</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">โป๊ะ/เดือน (เมื่อเริ่ม)</div>
+      <div class="mc-val pos">${fmtM(monthlyNetPrepay)}</div>
+      <div class="mc-sub">หลังหักนายหน้ารายปี</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">${paidOffYear?'หมดหนี้ปีที่':'ดอกเบี้ยรวม 40ปี'}</div>
+      <div class="mc-val ${paidOffYear?'green':'amber'}">${paidOffYear?paidOffYear+' ปี':fmtM(totalInterest)}</div>
+      <div class="mc-sub">${paidOffYear?'ประหยัด '+(loanYears-paidOffYear)+' ปี':'฿ ทั้งหมด'}</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">${paidOffYear?'ออมทรัพย์ 40ปี':'CF สะสม 40ปี'}</div>
+      <div class="mc-val pos">${fmtM(paidOffYear?lastSavings:lastCF1)}</div>
+      <div class="mc-sub">฿</div>
+    </div>`;
+
+  $('monthlyRow').innerHTML=[1,2,3,4].map(yr=>{
+    const mths=prepaySchedule.filter(m=>m.yr===yr);
+    return `<div class="monthly-chip">
+      <div class="yr-label">ปีที่ ${yr}${yr===4?'+':''}</div>
+      <div class="yr-rate">${(getRate(yr)*100).toFixed(2)}%</div>
+      <div class="yr-pmt">${fmt(mths[0]?.basePayment||0)}</div>
+    </div>`;
+  }).join('');
+
+  $('totalBadge').textContent=paidOffYear?`หมดปีที่ ${paidOffYear}`:`${loanYears} ปี`;
+  $('bufferBadge').textContent=bufferYr?`เริ่มโป๊ะปีที่ ${bufferYr}`:'ยังไม่ถึง Buffer';
+
+  // Savings card (plan1 or both)
+  const showSavings=paidOffYear&&(currentPlan==='plan1'||currentPlan==='both');
+  $('savingsCard').style.display=showSavings?'block':'none';
+  if(showSavings) $('savingsBadge').textContent=`${fmtM(lastSavings)} ฿`;
+
+  // Port card (plan2 or both)
+  const showPort=currentPlan==='plan2'||currentPlan==='both';
+  $('portCard').style.display=showPort?'block':'none';
+  if(showPort) $('portBadge').textContent=`${fmtM(lastPort)} ฿`;
+
+  $('compareSection').style.display=currentPlan==='both'?'block':'none';
+  if(currentPlan==='both'){
+    const winner=lastSavings>lastCF2+lastPort?'plan1':'plan2';
+    $('compareGrid').innerHTML=`
+      <div class="compare-card ${winner==='plan1'?'winner':''}">
+        <div class="compare-title" ${winner==='plan1'?'style="color:var(--green)"':''}>แผน 1: โป๊ะบ้าน ${winner==='plan1'?'🏆':''}</div>
+        <div class="cr"><span class="cr-label">รายได้เช่ารวม 40ปี</span><span>${fmtM(totalRental)} ฿</span></div>
+        <div class="cr"><span class="cr-label">ดอกเบี้ยรวม</span><span style="color:var(--red)">${fmtM(totalInterest)} ฿</span></div>
+        <div class="cr"><span class="cr-label">หมดหนี้ปีที่</span><span style="color:var(--green)">${paidOffYear||'ไม่หมด'}</span></div>
+        <div class="cr"><span class="cr-label">เงินออมทรัพย์รวม</span><span style="color:var(--green)">${fmtM(lastSavings)} ฿</span></div>
+        <div class="cr"><span class="cr-label">ความมั่งคั่งรวม</span><span>${fmtM(lastSavings)} ฿</span></div>
+      </div>
+      <div class="compare-card ${winner==='plan2'?'winner':''}">
+        <div class="compare-title" ${winner==='plan2'?'style="color:var(--green)"':''}>แผน 2: ลงทุน ${$('invRate').value}%/ปี ${winner==='plan2'?'🏆':''}</div>
+        <div class="cr"><span class="cr-label">รายได้เช่ารวม 40ปี</span><span>${fmtM(totalRental)} ฿</span></div>
+        <div class="cr"><span class="cr-label">ดอกเบี้ยรวม</span><span style="color:var(--red)">${fmtM(totalInterest)} ฿</span></div>
+        <div class="cr"><span class="cr-label">CF สะสม 40ปี</span><span>${fmtM(lastCF2)} ฿</span></div>
+        <div class="cr"><span class="cr-label">พอร์ตลงทุน</span><span style="color:var(--green)">${fmtM(lastPort)} ฿</span></div>
+        <div class="cr"><span class="cr-label">ความมั่งคั่งรวม</span><span style="color:var(--green)">${fmtM(lastCF2+lastPort)} ฿</span></div>
+      </div>`;
+  }
+
+  renderCharts(lastData);
+  renderTable(rows,bufferYr,paidOffYear);
+}
+
+function renderCharts(d){
+  if(!d) return;
+  const {labels,cf1,cf2,portD,annCF,balD,prepayAcc,savingsAcc,paidOffYear}=d;
+  const gridColor='rgba(42,47,69,0.7)', tickColor='#4a5275';
+  const tickFmt=v=>{const a=Math.abs(v);if(a>=1e6) return (v/1e6).toFixed(1)+'M';if(a>=1e3) return (v/1e3).toFixed(0)+'K';return v;};
+  const ttOpts={backgroundColor:'#1c2030',titleColor:'#e8eaf5',bodyColor:'#8892b0',borderColor:'#2a2f45',borderWidth:1,padding:10};
+  const baseScale={x:{ticks:{color:tickColor,autoSkip:true,maxTicksLimit:8,font:{size:9}},grid:{color:gridColor},border:{color:gridColor}},
+    y:{ticks:{color:tickColor,callback:tickFmt,font:{size:9}},grid:{color:gridColor},border:{color:gridColor}}};
+
+  if(mainChartInst){mainChartInst.destroy();mainChartInst=null;}
+  let datasets=[], legendHTML='';
+
+  if(currentChart==='cf'){
+    if(currentPlan==='plan1'||currentPlan==='both'){
+      datasets.push({label:'แผน 1 CF',data:cf1,borderColor:'#4f9cf9',backgroundColor:'rgba(79,156,249,0.07)',tension:.35,fill:true,pointRadius:0,borderWidth:2});
+      legendHTML+=`<span class="leg-item"><span class="leg-dot" style="background:#4f9cf9"></span>แผน 1: ${fmtM(cf1[cf1.length-1])} ฿</span>`;
+    }
+    if(currentPlan==='plan2'||currentPlan==='both'){
+      datasets.push({label:'แผน 2 CF',data:cf2,borderColor:'#22d3a0',backgroundColor:'rgba(34,211,160,0.07)',tension:.35,fill:currentPlan==='plan2',pointRadius:0,borderWidth:2,borderDash:currentPlan==='both'?[5,3]:[]});
+      legendHTML+=`<span class="leg-item"><span class="leg-dot" style="background:#22d3a0"></span>แผน 2: ${fmtM(cf2[cf2.length-1])} ฿</span>`;
+    }
+  } else if(currentChart==='annual'){
+    const cols=annCF.map(v=>v>=0?'rgba(34,211,160,0.7)':'rgba(249,112,102,0.7)');
+    datasets.push({label:'Net CF/ปี',data:annCF,backgroundColor:cols,borderColor:cols,borderWidth:1,borderRadius:3});
+    legendHTML=`<span class="leg-item"><span class="leg-dot" style="background:#22d3a0"></span>บวก</span><span class="leg-item"><span class="leg-dot" style="background:#f97066"></span>ลบ</span>`;
+  } else if(currentChart==='prepay'){
+    datasets.push({label:'โป๊ะสะสม',data:prepayAcc,borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,0.07)',tension:.35,fill:true,pointRadius:0,borderWidth:2});
+    if(paidOffYear){
+      datasets.push({label:'เงินออม',data:savingsAcc,borderColor:'#22d3a0',backgroundColor:'rgba(34,211,160,0.07)',tension:.35,fill:false,pointRadius:0,borderWidth:2,borderDash:[4,2]});
+      legendHTML=`<span class="leg-item"><span class="leg-dot" style="background:#a78bfa"></span>โป๊ะสะสม</span><span class="leg-item"><span class="leg-dot" style="background:#22d3a0"></span>ออมทรัพย์</span>`;
+    } else {
+      legendHTML=`<span class="leg-item"><span class="leg-dot" style="background:#a78bfa"></span>โป๊ะสะสม: ${fmtM(prepayAcc[prepayAcc.length-1])} ฿</span>`;
+    }
+  } else {
+    datasets.push({label:'เงินกู้คงเหลือ',data:balD,borderColor:'#f97066',backgroundColor:'rgba(249,112,102,0.07)',tension:.35,fill:true,pointRadius:0,borderWidth:2});
+    legendHTML=`<span class="leg-item"><span class="leg-dot" style="background:#f97066"></span>คงเหลือ: ${fmtM(balD[balD.length-1])} ฿</span>`;
+  }
+
+  $('chartLegend').innerHTML=legendHTML;
+  mainChartInst=new Chart($('mainChart').getContext('2d'),{
+    type:currentChart==='annual'?'bar':'line',
+    data:{labels,datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{legend:{display:false},tooltip:{...ttOpts,mode:'index',intersect:false,callbacks:{label:i=>`${i.dataset.label}: ${fmt(i.raw)} ฿`}}},
+      scales:baseScale
+    }
+  });
+
+  // Savings chart (plan1)
+  if((currentPlan==='plan1'||currentPlan==='both')&&paidOffYear){
+    if(savingsChartInst){savingsChartInst.destroy();savingsChartInst=null;}
+    savingsChartInst=new Chart($('savingsChart').getContext('2d'),{
+      type:'line',
+      data:{labels,datasets:[{label:'ออมทรัพย์',data:savingsAcc,borderColor:'#22d3a0',backgroundColor:'rgba(34,211,160,0.15)',tension:.35,fill:true,pointRadius:0,borderWidth:2}]},
+      options:{
+        responsive:true,maintainAspectRatio:false,animation:{duration:300},
+        plugins:{legend:{display:false},tooltip:{...ttOpts,callbacks:{label:i=>`ออม: ${fmt(i.raw)} ฿`}}},
+        scales:baseScale
+      }
+    });
+  }
+
+  // Port chart (plan2)
+  if(currentPlan==='plan2'||currentPlan==='both'){
+    if(portChartInst){portChartInst.destroy();portChartInst=null;}
+    portChartInst=new Chart($('portChart').getContext('2d'),{
+      type:'bar',
+      data:{labels,datasets:[{label:'Portfolio',data:portD,backgroundColor:'rgba(34,211,160,0.6)',borderColor:'#22d3a0',borderWidth:1,borderRadius:3}]},
+      options:{
+        responsive:true,maintainAspectRatio:false,animation:{duration:300},
+        plugins:{legend:{display:false},tooltip:{...ttOpts,callbacks:{label:i=>`พอร์ต: ${fmt(i.raw)} ฿`}}},
+        scales:baseScale
+      }
+    });
+  }
+}
+
+function renderTable(rows,bufferYr,paidOffYear){
+  const isBoth=currentPlan==='both';
+  const cols=isBoth
+    ?['ปี','rate','เช่า/ปี','งวด/ปี','โป๊ะ/ปี','CF/ปี','CF1สะสม','CF2สะสม','Portfolio','ออมทรัพย์','คงเหลือ']
+    :currentPlan==='plan1'
+      ?['ปี','rate','เช่า/ปี','งวด/ปี','โป๊ะ/ปี','CF/ปี','CFสะสม','ออมทรัพย์','คงเหลือ']
+      :['ปี','rate','เช่า/ปี','งวด/ปี','CF/ปี','CFสะสม','ลงทุน','Portfolio','คงเหลือ'];
+
+  let html=`<table><thead><tr>${cols.map((c,i)=>`<th${i===0?' style="text-align:left"':''}>${c}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const isBuf=r.yr===bufferYr;
+    const isPaid=r.yr===paidOffYear;
+    const isAfterPaid=paidOffYear&&r.yr>paidOffYear;
+    const rowCls=isPaid?'paid-row':isBuf?'highlight-row':'';
+    const cfc=r.netCF>=0?'td-pos':'td-neg';
+
+    if(isBoth){
+      html+=`<tr class="${rowCls}">
+        <td>ปี${r.yr}${isPaid?'⭐':isBuf?'🚀':''}</td>
+        <td class="td-accent">${(r.rate*100).toFixed(1)}%</td>
+        <td>${fmt(r.rental)}</td>
+        <td class="td-neg">${fmt(r.baseMortgageYear)}</td>
+        <td class="td-purple">${r.extraYear>0?fmt(r.extraYear):'-'}</td>
+        <td class="${cfc}">${fmt(r.netCF)}</td>
+        <td class="${r.cumCF1>=0?'td-pos':'td-neg'}">${fmt(r.cumCF1)}</td>
+        <td class="${r.cumCF2>=0?'td-pos':'td-neg'}">${fmt(r.cumCF2)}</td>
+        <td class="td-pos">${r.portfolio>0?fmt(r.portfolio):'-'}</td>
+        <td class="td-green">${r.savings>0?fmt(r.savings):'-'}</td>
+        <td class="td-amber">${r.endBal>0?fmt(r.endBal):'✅ 0'}</td></tr>`;
+    } else if(currentPlan==='plan1'){
+      html+=`<tr class="${rowCls}">
+        <td>ปี${r.yr}${isPaid?'⭐':isBuf?'🚀':''}</td>
+        <td class="td-accent">${(r.rate*100).toFixed(1)}%</td>
+        <td>${fmt(r.rental)}</td>
+        <td class="td-neg">${fmt(r.baseMortgageYear)}</td>
+        <td class="td-purple">${r.extraYear>0?fmt(r.extraYear):'-'}</td>
+        <td class="${cfc}">${fmt(r.netCF)}</td>
+        <td class="${r.cumCF1>=0?'td-pos':'td-neg'}">${fmt(r.cumCF1)}</td>
+        <td class="td-pos">${r.savings>0?fmt(r.savings):'-'}</td>
+        <td class="td-amber">${r.endBal>0?fmt(r.endBal):'✅ 0'}</td></tr>`;
+    } else {
+      html+=`<tr class="${rowCls}">
+        <td>ปี${r.yr}${isBuf?'🚀':''}</td>
+        <td class="td-accent">${(r.rate*100).toFixed(1)}%</td>
+        <td>${fmt(r.rental)}</td>
+        <td class="td-neg">${fmt(r.baseMortgageYear)}</td>
+        <td class="${cfc}">${fmt(r.netCF)}</td>
+        <td class="${r.cumCF2>=0?'td-pos':'td-neg'}">${fmt(r.cumCF2)}</td>
+        <td class="td-accent">${r.investAmt>0?fmt(r.investAmt):'-'}</td>
+        <td class="td-pos">${r.portfolio>0?fmt(r.portfolio):'-'}</td>
+        <td class="td-amber">${r.endBal>0?fmt(r.endBal):'✅ 0'}</td></tr>`;
+    }
+  });
+  html+='</tbody></table>';
+  $('tableWrap').innerHTML=html;
+}
+
+function exportCSV(){
+  if(!lastData) return;
+  const{rows}=lastData;
+  const h=['ปีที่','rate%','เช่า/ปี','งวด/ปี','โป๊ะ/ปี','NetCF/ปี','CF1สะสม','CF2สะสม','ลงทุน','Portfolio','ออมทรัพย์','คงเหลือ'];
+  const csv=[h.join(','),...rows.map(r=>[
+    r.yr,(r.rate*100).toFixed(2),Math.round(r.rental),
+    Math.round(r.baseMortgageYear),Math.round(r.extraYear||0),
+    Math.round(r.netCF),Math.round(r.cumCF1),Math.round(r.cumCF2),
+    Math.round(r.investAmt||0),Math.round(r.portfolio||0),
+    Math.round(r.savings||0),Math.round(r.endBal)
+  ].join(','))];
+  const blob=new Blob(['\uFEFF'+csv.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cashflow.csv';a.click();
+}
+
+// Auto-recalc
+document.querySelectorAll('input:not(#invRate),select:not(#pageSelect)').forEach(el=>el.addEventListener('input',scheduleCalc));
+
+// Init
+calc();
+</script>
+</body>
+</html>
